@@ -1,10 +1,12 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
 import scan
 from count import features
-from review import sheet
+from review import pairs, sheet, trial
 
 
 class TestSunder(unittest.TestCase):
@@ -32,6 +34,29 @@ class TestSunder(unittest.TestCase):
         ns, rows = features(np.tile(signal, (11, 1)))
         self.assertIn(5, ns)
         self.assertTrue(np.isfinite(rows).all())
+
+    def test_csv_only_accepts_unique_finite_pairs(self):
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "pairs.csv"
+            path.write_text("1,2,3,4,5,6")
+            a, b, ref, key = next(iter(pairs(path)))
+            np.testing.assert_array_equal(a, [1, 2, 3])
+            np.testing.assert_array_equal(b, [4, 5, 6])
+            self.assertIsNone(ref)
+            self.assertIsNone(key)
+            for text in ["1,2,3,4,5", "1,2,nan,4,5,6", "1,2,3,4,5,6\n4,5,6,1,2,3"]:
+                path.write_text(text)
+                with self.assertRaises(ValueError):
+                    list(pairs(path))
+
+    def test_trial_hides_training_lines(self):
+        pts = np.array([[11.0, 1.0, 4.0], [20.0, 1.0, 5.0]])
+        with patch("review.annotations", return_value=[("1", pts), ("2", pts + 12000)]):
+            _a, _b, answer, key = trial(1)[0]
+            self.assertEqual((answer, key), (1, "1"))
+            for invalid in (0, 2):
+                with self.assertRaises(ValueError):
+                    trial(invalid)
 
     def test_two_endpoints_only(self):
         p = np.array([[40.0, 50.0, 60.0], [60.0, 50.0, 60.0]])

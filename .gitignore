@@ -6,3 +6,5 @@ __pycache__/
 !review.html
 *.json
 .ruff_cache/
+*.csv
+node_modules/

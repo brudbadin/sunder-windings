@@ -15,9 +15,27 @@ python -m pip install -r requirements.txt
 python review.py --example 31
 ```
 
-Open `local-review.html` in a local browser. Both dashed lines are the same transect. Mark each intervening sheet once, then reveal the prediction and the published count. The two endpoints on adjacent sheets define one interval. The two panels use independent contrast stretching. The axes stretch to fit your window. The physical length is shown above the image.
+Open `local-review.html` in a local browser. Both dashed lines are the same transect. Mark each intervening sheet once, reveal the counters, then enter your final count before checking the published annotation. The two endpoints on adjacent sheets define one interval. The two panels use independent contrast stretching. The axes stretch to fit your window. The physical length is shown above the image.
 
 For a useful correction, run `python review.py --example 158 --out correction.html`. For a confident failure, try `python review.py --example 181 --out failure.html`. These are examples selected after testing. See the full benchmark below. Outputs contain scan data. Keep them local.
+
+## Review a batch
+
+For blind practice, start with three published test lines. Practice uses a fixed shuffle (seed 79), never includes training lines and cannot export the example pairs as constraints.
+
+```sh
+python review.py --trial 3 --out practice.html
+```
+
+For your own data, prepare a plain CSV without a header. Supply one pair per row in the order `AX,AY,AZ,BX,BY,BZ` described below. The HTML contains the scan panels for all pairs. Additional lines can download more CT chunks.
+
+```sh
+python review.py --pairs pairs.csv --out batch.html
+```
+
+Mark your first count, reveal the model and check any disagreement in your volume. Skip uncertain pairs. Enter only verified counts. At the end, download the JSON to save the accepted pairs as separate collections with distinct point IDs. Nothing is saved automatically. Closing or reloading loses progress. You can also download a private CSV recording initial and final counts, skips, counter outputs and elapsed times in milliseconds. The timer starts when each pair loads, includes pauses and cannot establish time saved. The first tally defaults to one interval if no marks were made. A skipped row has no final count.
+
+[Native object store checks, two more paths and a negative result](validation/README.md) · All 56 reviewed endpoint pairs passed a native import and export test. Real-use feedback and whole-fit comparisons are still needed.
 
 ## A field test that would help
 
@@ -32,7 +50,7 @@ python review.py --xyz AX AY AZ BX BY BZ --out pair.html
 - Use **xyz in 9.6 μm voxels** of PHercParis4, scan 20260411134726, level 2. Divide level-0 coordinates by four. A is inner, B outer. Both must be on the same type of surface on distinct turns. Choose a near-normal straight crossing. The program does not check direction or endpoint validity.
 - Below 0.70, treat the result as an abstention. Always inspect the CT and verify in the full volume. Curved annotations, crushing and changes in direction can defeat straight-line counting. Scoring looks only within three of a median vote. It cannot rescue an arbitrarily bad consensus.
 - In custom mode, enter your own verified number of intervals to download a version-1 point collection with two relative `wind_a` values, 1 and 1 + your count. No inferred intermediate points enter the fit. The example mode disables export. Do not concatenate JSON by hand or add duplicate observations.
-- For [object-store ingestion](https://github.com/ScrollPrize/villa/tree/main/spiral-fitting), use the downloaded file as a separate `--point-collections` input at scale factor 1 for a 9.6 μm setup, with the dataset's volume UUID and UUID derivation settings. Try a scratch store first. The JSON structure was checked against the [reader](https://github.com/ScrollPrize/villa/blob/main/vc_object_store/src/formats/PointCollectionInput.cpp). End-to-end ingestion and downstream fit quality remain untested.
+- For [object-store ingestion](https://github.com/ScrollPrize/villa/tree/main/spiral-fitting), use the downloaded file as a separate `--point-collections` input at scale factor 1 for a 9.6 μm setup, with the dataset's volume UUID and UUID derivation settings. Try a scratch store first. We tested the native importer, exporter and the fitter’s strip loss separately. The VC3D GUI and downstream fit quality remain untested.
 
 ## Results
 

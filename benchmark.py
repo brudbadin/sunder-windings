@@ -38,6 +38,14 @@ def report(rows):
             print(
                 f"{name:8s} exact {sum(e == 0):3d}   total absolute error {abs(e).sum():.0f}   worst {abs(e).max():.0f}"
             )
+        disagree = arr[:, 2] != arr[:, 4]
+        print(
+            "cos vs Sunder disagreements",
+            sum(disagree),
+            "including",
+            sum(disagree & (arr[:, 4] != arr[:, 0])),
+            "Sunder errors",
+        )
         base = arr[:, 3] == arr[:, 0]
         ours = arr[:, 4] == arr[:, 0]
         print(

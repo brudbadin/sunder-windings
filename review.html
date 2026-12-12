@@ -20,9 +20,11 @@ button.primary{background:#88e7c0;color:#10271f;font-weight:650}input{width:84px
 .trace{border-top:1px dashed #88e7c0;position:absolute;width:100%}
 section{border-top:1px solid #40514d;margin-top:18px;padding:16px 0}strong{font-size:19px}
 #answer{color:#ffcd85}footer{border-top:1px solid #40514d;border-bottom:0}a{color:#88e7c0}code{font-size:13px}
+#followup{margin-top:12px}#review-note{white-space:pre-line}#finish{margin-top:18px}
 </style>
 <header><b>SUNDER</b><span id="where"></span><span>PHercParis4 &nbsp; / &nbsp; 9.6 μm</span></header>
-<main>
+<main id="main">
+<div id="progress"></div>
 <h1>How many wraps apart?</h1>
 <p>Two perpendicular CT sections through the same line. A and B sit at the left and right edges of each dashed line. Click each intervening sheet once. Click a mark again to undo it. Adjacent sheets are one interval apart.</p>
 <div class="row"><strong id="tally" aria-live="polite"></strong><button id="clear">Clear marks</button></div>
@@ -37,21 +39,32 @@ section{border-top:1px solid #40514d;margin-top:18px;padding:16px 0}strong{font-
 <div class="row"><strong id="answer"></strong><span id="score"></span></div>
 <p id="compare"></p>
 <p>The score ranks suggestions. Even a score of 0.999 missed a wrap in testing. Check the endpoints and direction in your volume. Leave ambiguous crossings out of the fit.</p>
-<button id="reference">Reveal annotation</button> <span id="truth"></span>
+<div id="practice" hidden>
+<label>Final interval count <input type="number" id="final" min="1" max="200" required></label>
+<button id="reference">Check against annotation</button> <span id="truth"></span></div>
 </section>
 <section id="save" hidden>
 <div class="row"><label>Verified intervals <input id="count" type="number" min="1" max="200" step="1" required></label>
 <button id="export" disabled>Save endpoint pair · JSON</button></div>
 <p><small>Enter your own count to enable export. Only A and B are saved with relative labels 1 and 1 + count. Marks are scratch work. Never ingest a training example twice.</small></p>
 </section>
+<div class="row" id="followup"><button id="skip">Skip uncertain pair</button>
+<button id="advance" class="primary" hidden>Continue</button></div>
 </main>
+<section id="finish" hidden>
+<h1>Review complete</h1>
+<p id="review-note"></p>
+<button id="summary">Download local review log · CSV</button>
+<button id="batch" class="primary" hidden>Save verified pairs · JSON</button>
+<p><small>Elapsed time includes pauses. No results leave this browser. Keep the log private.</small></p>
+</section>
 <footer>Local only · Includes scan data · Do not redistribute
 <a href="https://scrollprize.org/data">Vesuvius Challenge / EduceLab-Scrolls</a></footer>
 <script>
-const d=/*DATA*/;
+const pairs=/*DATA*/;
+let index=0,d,started,revealTime,initial;
+const reviewed=[],accepted=[];
 const el=id=>document.getElementById(id);
-el('where').textContent=(d.key?'Collection '+d.key:'Custom ray')+' · '+d.mm.toFixed(3)+' mm';
-el('coords').textContent=[d.a,d.b].map(p=>p.map(x=>x.toFixed(1)).join(', ')).join('   →   ')+'   ·   xyz in voxels · axes scaled to fit';
 const marks=[];
 function paint(){
  const layer=el('overlay');
@@ -66,13 +79,27 @@ function paint(){
  });
  el('tally').textContent=marks.length+' interior marks  /  '+(marks.length+1)+' interval'+(marks.length?'s':'');
 }
-for (const [i,id] of ['first','second'].entries()){
+function loadPair(){
+ d=pairs[index];
+ el('main').hidden=false;
+ el('where').textContent=(d.key?'Collection '+d.key:'Custom ray')+' · '+d.mm.toFixed(3)+' mm';
+ el('coords').textContent=[d.a,d.b].map(p=>p.map(x=>x.toFixed(1)).join(', ')).join('   →   ')+'   ·   xyz in voxels · axes scaled to fit';
+ el('progress').textContent='Pair '+(index+1)+' of '+pairs.length;
+ for(const id of ['result','practice','save','advance']) el(id).hidden=true;
+ for(const id of ['show','skip']) el(id).hidden=false;
+ for(const id of ['count','final']){el(id).value='';el(id).disabled=false}
+ el('reference').disabled=false;el('export').disabled=true;el('truth').textContent='';
+ el('export').textContent=pairs.length>1?'Accept verified pair':'Save endpoint pair · JSON';
+ marks.length=0;initial=revealTime=null;started=performance.now();paint();
+ for (const [i,id] of ['first','second'].entries()){
  el(id).onload=paint;el(id).src='data:image/png;base64,'+d.images[i];
 }
 const ctx=el('plot').getContext('2d');
+ctx.clearRect(0,0,1800,180);
 for(const [values,color] of [[d.surface,'#b6a8ff'],[d.phase,'#88e7c0']]){
  ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=3;
  values.forEach((v,i)=>ctx.lineTo(1800*i/(values.length-1),170-v*160/255));ctx.stroke();
+}
 }
 el('stage').onclick=e=>{
  const box=el('stage').getBoundingClientRect(),x=(e.clientX-box.left)/box.width;
@@ -84,26 +111,63 @@ el('stage').onclick=e=>{
 el('clear').onclick=()=>{marks.length=0;paint()};
 window.addEventListener('resize',paint);paint();
 el('show').onclick=()=>{
+ revealTime=performance.now();initial=marks.length+1;
  el('result').hidden=false;el('show').hidden=true;
  el('answer').textContent='Sunder suggests '+d.n+'  ·  peak counter '+d.baseline;
  el('score').textContent='Score '+d.score.toFixed(3)+(d.score<.70?'  /  abstain':'  /  verify');
- el('compare').textContent='Your tally at reveal was '+(marks.length+1)+'.';
- el('reference').hidden=d.ref===null;el('save').hidden=d.ref!==null;
+ el('compare').textContent='Your tally at reveal was '+initial+'. '+(d.n!==d.baseline?'The counters disagree. Check for a missing or double-counted sheet.':'The counters agree. Both can still be wrong.');
+ el('practice').hidden=d.ref===null;el('save').hidden=d.ref!==null;
 };
-el('reference').onclick=()=>el('truth').textContent='Published count: '+d.ref;
-el('count').oninput=()=>{el('export').disabled=!el('count').checkValidity()};
-function collection(n){
- const pt=(p,wind_a)=>({p,wind_a,creation_time:Date.now()});
- return {vc_pointcollections_json_version:"1",collections:{"1":{
- name:"Sunder-"+crypto.randomUUID(),metadata:{winding_is_absolute:false},
- color:[.5,.9,.75],points:{"1":pt(d.a,1),"2":pt(d.b,1+n)}}}};
+function record(n){
+ const now=performance.now();
+ reviewed.push([index+1,d.key,initial,d.n,d.baseline,n,d.ref,Math.round((revealTime??now)-started),
+                revealTime===null?null:Math.round(now-revealTime)]);
 }
-el('export').onclick=()=>{
- if(d.ref!==null || !el('count').reportValidity())return;
- const file=collection(el('count').valueAsNumber);
- const url=URL.createObjectURL(new Blob([JSON.stringify(file,null,2)],{type:'application/json'}));
- const link=document.createElement('a');link.href=url;link.download=file.collections[1].name+'.json';link.click();
+function download(name,body,type){
+ const url=URL.createObjectURL(new Blob([body],{type}));
+ const link=document.createElement('a');link.href=url;link.download=name;link.click();
  setTimeout(()=>URL.revokeObjectURL(url),2000);
+}
+function savePairs(){
+ if(!accepted.length)return;
+ const collections={};
+ accepted.forEach(({a,b,n},i)=>{
+  const point=(p,wind_a)=>({p,wind_a,creation_time:Date.now()});
+  collections[i+1]={name:'Sunder-'+crypto.randomUUID(),metadata:{winding_is_absolute:false},
+    color:[.5,.9,.75],points:{[2*i+1]:point(a,1),[2*i+2]:point(b,1+n)}};
+ });
+ download('Sunder-'+crypto.randomUUID()+'.json',
+  JSON.stringify({vc_pointcollections_json_version:'1',collections},null,2),'application/json');
+}
+function advance(){
+ if(++index<pairs.length){loadPair();window.scrollTo(0,0);return}
+ el('main').hidden=true;el('finish').hidden=false;
+ const done=reviewed.filter(r=>r[5]!==null);
+ let summary=done.length+' reviewed, '+(pairs.length-done.length)+' skipped.';
+ if(d.ref!==null){
+  summary+=' Before seeing the counters, '+done.filter(r=>r[2]===r[6]).length+' matched. After review, '+done.filter(r=>r[5]===r[6]).length+' matched. Practice results only.';
+ }
+ el('review-note').textContent=summary;
+ el('batch').hidden=!accepted.length;
+}
+el('reference').onclick=()=>{
+ if(d.ref===null||!el('final').reportValidity())return;
+ record(el('final').valueAsNumber);el('final').disabled=true;el('reference').disabled=true;
+ el('truth').textContent='Published count: '+d.ref;
+ el('skip').hidden=true;el('advance').hidden=false;
 };
+el('count').oninput=()=>{el('export').disabled=!el('count').checkValidity()};
+el('export').onclick=()=>{
+ if(d.ref!==null||!el('count').reportValidity())return;
+ const n=el('count').valueAsNumber;accepted.push({a:d.a,b:d.b,n});record(n);
+ if(pairs.length===1)savePairs();
+ advance();
+};
+el('advance').onclick=advance;
+el('skip').onclick=()=>{record(null);advance()};
+el('batch').onclick=savePairs;
+el('summary').onclick=()=>download('sunder-review.csv',
+ ['row,example,first_count,sunder,simple,final_count,reference,first_ms,review_ms',...reviewed.map(r=>r.join(','))].join(String.fromCharCode(10)),'text/csv');
+loadPair();
 </script>
 </html>
