@@ -1,0 +1,8 @@
+.venv/
+.data/
+__pycache__/
+*.pyc
+*.html
+!review.html
+*.json
+.ruff_cache/
